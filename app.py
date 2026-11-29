@@ -17,6 +17,8 @@ from yamlguard.cli import (  # noqa: F401
 
 # ── models ────────────────────────────────────────────────────────────────────
 from yamlguard.models import (  # noqa: F401
+    DEFAULT_FAIL_ON,
+    FAIL_ON_CHOICES,
     SEVERITY_COLORS,
     Severity,
     ToolAvailability,
@@ -24,6 +26,9 @@ from yamlguard.models import (  # noqa: F401
     ToolStatus,
     ValidationIssue,
     ValidationResult,
+    parse_severity,
+    result_meets_threshold,
+    severity_meets_threshold,
 )
 
 # ── output helpers ────────────────────────────────────────────────────────────

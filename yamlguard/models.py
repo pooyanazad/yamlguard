@@ -44,6 +44,43 @@ class Severity(Enum):
     INFO = "INFO"
 
 
+DEFAULT_FAIL_ON = Severity.HIGH
+FAIL_ON_CHOICES: tuple[str, ...] = tuple(level.value.lower() for level in Severity)
+
+_SEVERITY_RANK: dict[Severity, int] = {
+    Severity.INFO: 0,
+    Severity.LOW: 1,
+    Severity.MEDIUM: 2,
+    Severity.HIGH: 3,
+    Severity.CRITICAL: 4,
+}
+
+
+def parse_severity(value: str) -> Severity:
+    """Parse a severity name (case-insensitive) into a :class:`Severity`."""
+    try:
+        return Severity[value.strip().upper()]
+    except KeyError as exc:
+        valid = ", ".join(FAIL_ON_CHOICES)
+        raise ValueError(f"Invalid severity {value!r}; expected one of: {valid}") from exc
+
+
+def severity_meets_threshold(severity: Severity, threshold: Severity) -> bool:
+    """Return True when ``severity`` is at least as severe as ``threshold``."""
+    return _SEVERITY_RANK[severity] >= _SEVERITY_RANK[threshold]
+
+
+def result_meets_threshold(result: ValidationResult, threshold: Severity) -> bool:
+    """Return True when any finding in ``result`` meets ``threshold``."""
+    if any(severity_meets_threshold(issue.severity, threshold) for issue in result.issues):
+        return True
+    return any(
+        result.summary.get(level.value.lower(), 0) > 0
+        for level in Severity
+        if severity_meets_threshold(level, threshold)
+    )
+
+
 class ToolStatus(Enum):
     """Whether a tool actually produced a usable result for a file."""
 
@@ -110,6 +147,8 @@ class ToolAvailability:
 
 
 __all__ = [
+    "DEFAULT_FAIL_ON",
+    "FAIL_ON_CHOICES",
     "SEVERITY_COLORS",
     "Severity",
     "ToolAvailability",
@@ -117,4 +156,7 @@ __all__ = [
     "ToolStatus",
     "ValidationIssue",
     "ValidationResult",
+    "parse_severity",
+    "result_meets_threshold",
+    "severity_meets_threshold",
 ]

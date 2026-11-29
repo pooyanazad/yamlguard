@@ -21,7 +21,15 @@ from typing import NoReturn
 
 # Re-export __version__ so callers can do `from yamlguard.cli import __version__`
 from yamlguard import __version__
-from yamlguard.models import Severity, ToolAvailability, ValidationResult
+from yamlguard.models import (
+    DEFAULT_FAIL_ON,
+    FAIL_ON_CHOICES,
+    Severity,
+    ToolAvailability,
+    ValidationResult,
+    parse_severity,
+    result_meets_threshold,
+)
 from yamlguard.output import (
     print_colored,
     print_issues,
@@ -191,10 +199,15 @@ def resolve_files(paths: list[str]) -> list[str]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-def _exit_with_final_status(results: list[ValidationResult], *, json_mode: bool) -> NoReturn:
+def _exit_with_final_status(
+    results: list[ValidationResult],
+    *,
+    json_mode: bool,
+    fail_on: Severity = DEFAULT_FAIL_ON,
+) -> NoReturn:
     """Print the final validation banner (in text mode) and exit with the appropriate code."""
     has_operational_failure = any(r.has_operational_failure for r in results)
-    has_critical_high = any(r.summary["critical"] + r.summary["high"] > 0 for r in results)
+    has_failing_issues = any(result_meets_threshold(r, fail_on) for r in results)
     has_syntax_failure = any(not r.syntax_valid for r in results)
     total_issues = sum(r.summary["total"] for r in results)
     total_info = sum(r.summary.get("info", 0) for r in results)
@@ -213,10 +226,10 @@ def _exit_with_final_status(results: list[ValidationResult], *, json_mode: bool)
             )
         sys.exit(1)
 
-    if has_critical_high or has_syntax_failure:
+    if has_failing_issues or has_syntax_failure:
         message = (
             "💥 Validation failed! Found critical/high severity issues."
-            if has_critical_high
+            if has_failing_issues
             else "💥 Validation failed! Input or syntax validation failed."
         )
         if not json_mode:
@@ -288,6 +301,15 @@ def main() -> None:  # noqa: PLR0912, PLR0915
         help="Skip Checkov security checks",
     )
     parser.add_argument(
+        "--fail-on",
+        choices=FAIL_ON_CHOICES,
+        default=DEFAULT_FAIL_ON.value.lower(),
+        help=(
+            "Minimum severity that fails validation: "
+            "critical, high, medium, low, or info (default: high)"
+        ),
+    )
+    parser.add_argument(
         "--format",
         "-f",
         choices=["text", "json", "sarif", "junit"],
@@ -301,6 +323,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915
     )
 
     args = parser.parse_args()
+    fail_on = parse_severity(args.fail_on)
 
     # Diagnostics must not corrupt JSON, XML, or SARIF redirected from stdout.
     diagnostic_output = sys.stdout if args.format == "text" else sys.stderr
@@ -381,7 +404,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915
                     Severity.MEDIUM,
                 )
 
-    _exit_with_final_status(results, json_mode=json_mode)
+    _exit_with_final_status(results, json_mode=json_mode, fail_on=fail_on)
 
 
 __all__ = ["check_dependencies", "main", "resolve_files"]
