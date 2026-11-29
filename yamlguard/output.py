@@ -43,7 +43,13 @@ except ImportError:
 
 
 from yamlguard import __version__
-from yamlguard.models import SEVERITY_COLORS, Severity, ValidationIssue
+from yamlguard.models import (
+    DEFAULT_FAIL_ON,
+    SEVERITY_COLORS,
+    Severity,
+    ValidationIssue,
+    severity_meets_threshold,
+)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -273,15 +279,19 @@ def print_sarif_result(results: list) -> None:  # list[ValidationResult]
 # ─────────────────────────────────────────────────────────────────────────────
 # JUnit XML
 # ─────────────────────────────────────────────────────────────────────────────
-def results_to_junit(results: list) -> str:  # list[ValidationResult]
+def results_to_junit(
+    results: list,  # list[ValidationResult]
+    fail_on: Severity = DEFAULT_FAIL_ON,
+) -> str:
     """Convert validation results into a JUnit XML document.
 
-    One <testsuite> per file, one <testcase> per issue. CRITICAL/HIGH issues are
-    reported as <failure> (matching the CLI exit code); MEDIUM/LOW/INFO are
-    reported as <skipped> so they stay visible without failing the build.
-    A tool that failed to run is reported as an <error>, which is distinct from
-    a finding and always fails the build. A file with no issues gets a single
-    passing testcase.
+    One <testsuite> per file, one <testcase> per issue. Issues at or above
+    ``fail_on`` (default: HIGH) are reported as <failure> (matching the CLI exit
+    code); lower-severity issues are reported as <skipped> so they stay visible
+    without failing the build. A tool that failed to run is reported as an
+    <error>, which is distinct from a finding and always fails the build
+    regardless of threshold. A file with no issues gets a single passing
+    testcase.
     """
     root = ET.Element("testsuites", name="yamlguard")
     total_tests = total_failures = total_skipped = total_errors = 0
@@ -321,7 +331,7 @@ def results_to_junit(results: list) -> str:  # list[ValidationResult]
             case = ET.SubElement(suite, "testcase", classname=result.file_path, name=case_name)
 
             attrs = {"message": issue.message, "type": issue.severity.value}
-            if issue.severity in (Severity.CRITICAL, Severity.HIGH):
+            if severity_meets_threshold(issue.severity, fail_on):
                 failures += 1
                 node = ET.SubElement(case, "failure", attrs)
             else:
@@ -350,9 +360,12 @@ def results_to_junit(results: list) -> str:  # list[ValidationResult]
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode")
 
 
-def print_junit_result(results: list) -> None:  # list[ValidationResult]
+def print_junit_result(
+    results: list,  # list[ValidationResult]
+    fail_on: Severity = DEFAULT_FAIL_ON,
+) -> None:
     """Write results as JUnit XML to stdout (no ANSI codes)."""
-    print(results_to_junit(results))
+    print(results_to_junit(results, fail_on=fail_on))
 
 
 __all__ = [

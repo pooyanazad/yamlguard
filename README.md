@@ -81,6 +81,7 @@ yamlguard config.yaml deployment.yml         # Check several files
 yamlguard ./configs/                         # Check all .yaml and .yml files recursively
 yamlguard "./configs/**/*.yaml"              # Let yamlguard expand the pattern
 yamlguard ./configs/ --no-security            # Run syntax and style checks only
+yamlguard ./configs/ --fail-on medium        # Fail on Medium (lint error) and above
 yamlguard deployment.yaml --timeout 60       # Limit each validator subprocess to 60 seconds
 ```
 
@@ -104,11 +105,13 @@ In version 3.5.0 and newer, machine-readable reports go to stdout and warnings g
 
 | Exit code | Meaning |
 | --- | --- |
-| `0` | No findings, or only Medium / Low / Info findings. |
-| `1` | Critical / High findings, a validator failure, no matching files, or a required dependency is missing. |
+| `0` | No findings at or above the `--fail-on` threshold (default: `high`). |
+| `1` | Findings at or above `--fail-on`, a syntax/input failure, a validator failure, no matching files, or a required dependency is missing. |
 | `2` | Invalid command-line arguments. |
 
-Syntax errors are Critical. Lint errors are Medium and warnings are Low, so **lint findings alone do not fail the command**. Checkov findings without a severity default to High.
+Use `--fail-on critical|high|medium|low|info` (default: `high`) to choose which finding severities fail the CLI exit code and JUnit `<failure>` classification. Report severities in text, JSON, SARIF, and JUnit stay unchanged, and validator crashes or timeouts still fail regardless of `--fail-on`.
+
+Syntax errors are Critical. Lint errors are Medium and warnings are Low, so **lint findings alone pass by default (`--fail-on high`) and fail with `--fail-on medium`**. Checkov findings without a severity default to High.
 
 - **Empty, comment-only, and explicit null documents** are syntactically valid (`syntax_valid: true` in JSON) and emit an `Info` notice without failing the command.
 - **Readable files with syntax errors** still run yamllint (and Checkov when enabled) so you retain lint feedback alongside the syntax error.

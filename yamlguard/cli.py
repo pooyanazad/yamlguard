@@ -227,11 +227,13 @@ def _exit_with_final_status(
         sys.exit(1)
 
     if has_failing_issues or has_syntax_failure:
-        message = (
-            "💥 Validation failed! Found critical/high severity issues."
-            if has_failing_issues
-            else "💥 Validation failed! Input or syntax validation failed."
-        )
+        if has_failing_issues:
+            threshold_label = (
+                "CRITICAL" if fail_on is Severity.CRITICAL else f"{fail_on.value} or higher"
+            )
+            message = f"💥 Validation failed! Found {threshold_label} severity issues."
+        else:
+            message = "💥 Validation failed! Input or syntax validation failed."
         if not json_mode:
             print_colored(message, Severity.CRITICAL, bold=True)
         sys.exit(1)
@@ -256,7 +258,8 @@ def _exit_with_final_status(
 
     if not json_mode:
         print_colored(
-            f"⚠️  Validation completed with {total_issues} minor issues.",
+            f"⚠️  Validation completed with {total_issues} non-blocking issue(s) "
+            f"(below {fail_on.value} threshold).",
             Severity.MEDIUM,
             bold=True,
         )
@@ -371,7 +374,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915
     elif args.format == "sarif":
         print_sarif_result(results)
     elif args.format == "junit":
-        print_junit_result(results)
+        print_junit_result(results, fail_on=fail_on)
     # Combined summary for multi-file runs (text mode only)
     if not json_mode and len(yaml_files) > 1:
         print_colored("\n" + "=" * 60, Severity.INFO)
@@ -396,8 +399,11 @@ def main() -> None:  # noqa: PLR0912, PLR0915
         if files_with_issues:
             print_colored("\n📁 Files with issues:", Severity.MEDIUM, bold=True)
             for r in files_with_issues:
-                ch = r.summary["critical"] + r.summary["high"]
-                failed_file = ch > 0 or not r.syntax_valid or r.has_operational_failure
+                failed_file = (
+                    result_meets_threshold(r, fail_on)
+                    or not r.syntax_valid
+                    or r.has_operational_failure
+                )
                 icon = "💥" if failed_file else "⚠️"
                 print_colored(
                     f"   {icon} {r.file_path} ({r.summary['total']} issues)",
