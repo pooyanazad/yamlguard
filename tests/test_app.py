@@ -824,7 +824,7 @@ class TestCliSecurityOption:
             validator.main()
 
         assert exit_info.value.code == 0
-        mock_deps.assert_called_once_with(no_security=True)
+        mock_deps.assert_called_once_with(no_security=True, require_security=False)
         mock_validate.assert_called_once_with(
             "config.yaml",
             ToolAvailability(),

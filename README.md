@@ -45,7 +45,7 @@ python -m pip install "yamlguard[security]"
 yamlguard deployment.yaml
 ```
 
-Checkov checks supported infrastructure formats, such as Kubernetes manifests. Without Checkov, syntax and style checks still run, with a warning that security scanning was skipped.
+Checkov checks supported infrastructure formats, such as Kubernetes manifests. Without Checkov, syntax and style checks still run by default with a warning that security scanning was skipped; pass `--require-security` in CI to fail when Checkov is unavailable. Note that Checkov availability only verifies Checkov is installed and runs — generic YAML files that do not match a supported security framework still complete with no security findings.
 
 ### Docker
 
@@ -81,6 +81,7 @@ yamlguard config.yaml deployment.yml         # Check several files
 yamlguard ./configs/                         # Check all .yaml and .yml files recursively
 yamlguard "./configs/**/*.yaml"              # Let yamlguard expand the pattern
 yamlguard ./configs/ --no-security            # Run syntax and style checks only
+yamlguard ./configs/ --require-security       # Fail if Checkov is unavailable (CI)
 yamlguard ./configs/ --fail-on medium        # Fail on Medium (lint error) and above
 yamlguard deployment.yaml --timeout 60       # Limit each validator subprocess to 60 seconds
 ```
@@ -116,6 +117,12 @@ Syntax errors are Critical. Lint errors are Medium and warnings are Low, so **li
 - **Empty, comment-only, and explicit null documents** are syntactically valid (`syntax_valid: true` in JSON) and emit an `Info` notice without failing the command.
 - **Readable files with syntax errors** still run yamllint (and Checkov when enabled) so you retain lint feedback alongside the syntax error.
 - **Unreadable, non-UTF-8, and binary files** are `Critical` validation failures (`syntax_valid: false`, exit `1`) and skip downstream yamllint and Checkov scans. *(Behavior change: earlier versions reported binary files as a non-failing `Medium` warning.)*
+
+### Security scanning modes
+
+- **Default (optional local scanning):** runs Checkov when installed; if Checkov is missing, warns and marks Checkov `skipped` while continuing syntax and lint checks.
+- **`--no-security`:** skips Checkov and its import probe completely (fast syntax and style checks).
+- **`--require-security` (mandatory CI scanning):** exits `1` before scanning when Checkov is unavailable; cannot be combined with `--no-security` (exits `2`). Availability confirms Checkov can run, not that every input file matches a Checkov security framework.
 
 ## Project links
 

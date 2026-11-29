@@ -46,8 +46,15 @@ _PYTHON = sys.executable
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-def check_dependencies(*, no_security: bool = False) -> ToolAvailability:
-    """Check tool availability and skip probing Checkov when security is disabled."""
+def check_dependencies(
+    *,
+    no_security: bool = False,
+    require_security: bool = False,
+) -> ToolAvailability:
+    """Check tool availability and enforce required validators."""
+    if no_security and require_security:
+        raise ValueError("Cannot combine no_security and require_security.")
+
     missing_tools: list[str] = []
     tools = ToolAvailability(checkov=not no_security)
 
@@ -81,10 +88,13 @@ def check_dependencies(*, no_security: bool = False) -> ToolAvailability:
             subprocess.TimeoutExpired,
         ):
             tools.checkov = False
-            print_colored(
-                "Warning: checkov not available, security checks will be skipped",
-                Severity.MEDIUM,
-            )
+            if require_security:
+                missing_tools.append("checkov")
+            else:
+                print_colored(
+                    "Warning: checkov not available, security checks will be skipped",
+                    Severity.MEDIUM,
+                )
 
     if missing_tools:
         print_colored(
@@ -92,7 +102,13 @@ def check_dependencies(*, no_security: bool = False) -> ToolAvailability:
             Severity.CRITICAL,
             bold=True,
         )
-        print_colored("Install with: python3 -m pip install yamllint", Severity.INFO)
+        if "yamllint" in missing_tools:
+            print_colored("Install with: python3 -m pip install yamllint", Severity.INFO)
+        if "checkov" in missing_tools:
+            print_colored(
+                'Install security checks with: python3 -m pip install "yamlguard[security]"',
+                Severity.INFO,
+            )
         sys.exit(1)
 
     return tools
@@ -298,10 +314,16 @@ def main() -> None:  # noqa: PLR0912, PLR0915
         default=300,
         help="Timeout in seconds for subprocess calls (default: 300)",
     )
-    parser.add_argument(
+    security_group = parser.add_mutually_exclusive_group()
+    security_group.add_argument(
         "--no-security",
         action="store_true",
         help="Skip Checkov security checks",
+    )
+    security_group.add_argument(
+        "--require-security",
+        action="store_true",
+        help="Fail if Checkov is unavailable instead of skipping security checks",
     )
     parser.add_argument(
         "--fail-on",
@@ -343,7 +365,10 @@ def main() -> None:  # noqa: PLR0912, PLR0915
         sys.exit(1)
 
     with contextlib.redirect_stdout(diagnostic_output):
-        tools = check_dependencies(no_security=args.no_security)
+        tools = check_dependencies(
+            no_security=args.no_security,
+            require_security=args.require_security,
+        )
 
     # Any non-text format is machine-readable: keep stdout free of decoration.
     json_mode = args.format != "text"
