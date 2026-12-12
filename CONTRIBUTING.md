@@ -17,8 +17,10 @@ We actively use the `good first issue` tag to help new developers get involved i
 1. Fork the repository and clone it locally.
 2. Install the necessary dependencies (we recommend using a virtual environment):
    ```bash
-   python -m pip install -e . -r requirements.txt -r requirements-test.txt -r requirements-dev.txt
+   python -m pip install -e . -c requirements.txt -r requirements-test.txt -r requirements-dev.txt
    ```
+
+To test real security scans locally, use the Docker image, which includes Checkov and its dependencies.
 
 Run the CLI from your checkout with `python -m yamlguard`. The `yaml_validator` package and `app.py` are compatibility wrappers for existing integrations; put new implementation changes in `yamlguard/`.
 

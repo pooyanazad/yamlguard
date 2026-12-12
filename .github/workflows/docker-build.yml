@@ -239,7 +239,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install --quiet -r requirements.txt -r requirements-test.txt -r requirements-dev.txt
+          pip install --quiet -e . -c requirements.txt -r requirements-test.txt -r requirements-dev.txt
 
       - name: Lint with ruff
         run: |
@@ -347,8 +347,9 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
+        # Checkov is an optional extra exercised by the Docker integration tests.
         run: |
-          pip install --quiet -r requirements.txt -r requirements-test.txt
+          pip install --quiet -e . -c requirements.txt -r requirements-test.txt
 
       - name: Run pytest with report and coverage gate
         run: |
