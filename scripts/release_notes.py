@@ -135,7 +135,7 @@ def generate(args: argparse.Namespace) -> None:  # noqa: PLR0912, PLR0915
     scope = f"Changes since `{base}`" if base else "Initial release"
     image = args.image or docker_image(head)
     block = (
-        f"### {args.version} — {args.date}\n\n"
+        f"### {args.version} ({args.date})\n\n"
         f"**{scope}** ({len(commits)} non-merge commits).\n\n"
         f"{summary}\n\n{comparison}\n\n"
         f"**Docker image:** `{image}:{args.version}`\n"
