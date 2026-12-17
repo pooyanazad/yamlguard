@@ -10,9 +10,8 @@ Install the `yamlguard` CLI from PyPI, or use the Docker image `pooyanazad/yamlg
 
 ## Install and run
 
-Check your installed version with `yamlguard --version`. The examples below work
-with 3.5.2 unless marked **3.6.0+**. Use `yamlguard --help` to check which options
-your installed package or Docker image supports.
+Check your installed version with `yamlguard --version`. Use `yamlguard --help`
+to see which options your installed package or Docker image supports.
 
 ### Python
 
@@ -96,9 +95,9 @@ Run `yamlguard --help` for all options. You can also run the CLI as `python -m y
 
 ### CI options (3.6.0+)
 
-Version 3.5.2 rejects both options with exit code 2. To try them before upgrading
-your CI job, install the 3.6.0 source from a checked-out copy in a fresh virtual
-environment with `python -m pip install ".[security]"`.
+Both options require yamlguard 3.6.0 or later. Version 3.5.2 rejects them
+with exit code 2. To upgrade with Checkov in your virtual environment, run
+`python -m pip install --upgrade "yamlguard[security]>=3.6.0"`.
 
 ```bash
 yamlguard ./configs/ --require-security  # Fail if Checkov is unavailable
