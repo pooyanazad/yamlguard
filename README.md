@@ -10,9 +10,8 @@ Install the `yamlguard` CLI from PyPI, or use the Docker image `pooyanazad/yamlg
 
 ## Install and run
 
-Check your installed version with `yamlguard --version`. The examples below work
-with 3.5.2 unless marked **3.6.0+**. Use `yamlguard --help` to check which options
-your installed package or Docker image supports.
+Check your installed version with `yamlguard --version`. Use `yamlguard --help`
+to see which options your installed package or Docker image supports.
 
 ### Python
 
@@ -96,9 +95,9 @@ Run `yamlguard --help` for all options. You can also run the CLI as `python -m y
 
 ### CI options (3.6.0+)
 
-Version 3.5.2 rejects both options with exit code 2. To try them before upgrading
-your CI job, install the 3.6.0 source from a checked-out copy in a fresh virtual
-environment with `python -m pip install ".[security]"`.
+Both options require yamlguard 3.6.0 or later. Version 3.5.2 rejects them
+with exit code 2. To upgrade with Checkov in your virtual environment, run
+`python -m pip install --upgrade "yamlguard[security]>=3.6.0"`.
 
 ```bash
 yamlguard ./configs/ --require-security  # Fail if Checkov is unavailable
@@ -146,18 +145,15 @@ Syntax errors are Critical. Lint errors are Medium and warnings are Low. Both pa
 ## Latest release
 
 <!-- RELEASE_NOTES_START -->
-### v3.5.2-20261123 (2026-11-23)
+### v3.6.0-20261217 (2026-12-17)
 
-**Changes since `v3.5.1-20261011`** (32 non-merge commits).
+**Changes since `v3.5.2-20261123`** (9 non-merge commits).
 
-- `--no-security` skips Checkov startup and scanning. Syntax and yamllint checks still run.
-- Python callers can set `ToolAvailability(yamllint=False)` to skip linting and see that skip in the validation result.
-- Validation reports show which tools completed, skipped, or failed. When yamllint or Checkov fails to produce usable results, the CLI exits with an error.
-- Empty, comment-only, and null-only documents remain syntactically valid. Unreadable, undecodable, and binary inputs fail validation and skip downstream checks.
-- YAML file discovery skips symbolic links.
+- Use `--require-security` to fail a CI run when Checkov is unavailable. The default still permits syntax and lint checks without Checkov.
+- Choose the minimum failing severity with `--fail-on`. The default is `high`. The threshold controls the exit status and JUnit failures while preserving the original finding severities.
 
-[Full changelog](https://github.com/pooyanazad/yamlguard/compare/v3.5.1-20261011...v3.5.2-20261123)
+[Full changelog](https://github.com/pooyanazad/yamlguard/compare/v3.5.2-20261123...v3.6.0-20261217)
 
-**Docker image:** `pooyanazad/yamlguard:v3.5.2-20261123`
+**Docker image:** `pooyanazad/yamlguard:v3.6.0-20261217`
 
 <!-- RELEASE_NOTES_END -->
