@@ -80,6 +80,21 @@ class TestValidateYamlFileStatus:
         assert checkov.status is ToolStatus.SKIPPED
         assert "not available" in checkov.reason
 
+    @patch("subprocess.run")
+    def test_yamllint_exit_one_without_findings_is_a_failure(self, mock_run, clean_file):
+        mock_run.return_value = subprocess.CompletedProcess(
+            ["yamllint"],
+            1,
+            stdout="",
+            stderr="Traceback (most recent call last):\n  ...\nlocale.Error: unsupported locale setting\n",
+        )
+        result = validate_yaml_file(clean_file, no_security=True, quiet=True)
+
+        assert result.has_operational_failure
+        assert result.issues[0].rule == "operational-error"
+        assert "unsupported locale" in result.issues[0].message
+        assert "Traceback" not in result.issues[0].message
+
     @patch("yamlguard.validators.run_yamllint")
     def test_crash_reports_failed_with_reason(self, mock_lint, clean_file):
         mock_lint.return_value = [
