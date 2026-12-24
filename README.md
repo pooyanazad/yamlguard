@@ -1,41 +1,42 @@
 # yamlguard
 
-Catch syntax errors, duplicate keys and formatting issues in YAML before you commit.
+**One command for YAML syntax, style and optional security checks.**
+
+A duplicate key can silently undo your edit. yamlguard shows you the exact line, collects findings in one report and lets you choose which ones fail CI.
 
 ## Quick start
 
-In your YAML folder, pick one method and replace `vars.yml` with your filename.
+Pick one method and replace `vars.yml` with your filename.
 
-**Python 3.9+** · Install from [PyPI](https://pypi.org/project/yamlguard/) once. Run the second line for each check.
+**Python 3.9+** · Install once from [PyPI](https://pypi.org/project/yamlguard/), then run the second line for each check.
 
 ```bash
 python -m pip install yamlguard
 yamlguard vars.yml --no-security
 ```
 
-**Docker** · Includes Python and Checkov for infrastructure security checks.
+**Docker** · Run from your YAML folder on Linux or macOS. Windows setup is below.
 
 ```bash
-docker run --rm -v "${PWD}:/data:ro" pooyanazad/yamlguard:latest vars.yml
+docker run --rm -v "${PWD}:/data:ro" \
+  pooyanazad/yamlguard:latest vars.yml
 ```
 
-**Checking a folder?** Replace `vars.yml` with `./configs/` to scan all YAML files inside it.
+Use `./configs/` instead of `vars.yml` to scan a folder and its subfolders.
 
-## A duplicate key in an Ansible file
+## Ansible example
 
-I built yamlguard to catch mistakes while I still had the file open. Say you change the replica count from 2 to 5 but leave the old line in `vars.yml`.
+I built yamlguard to catch mistakes while I still had the file open. Say you change the replica count to 5 but miss an old line further down.
 
 ```yaml
 ---
-replicas: 2
 replicas: 5
+replicas: 2
 ```
 
-The file loads, but yamlguard flags the duplicate on line 3.
+PyYAML keeps the last value, `2`. yamlguard flags the duplicate on line 3.
 
-```text
-[yamllint] [key-duplicates] duplication of key "replicas" in mapping (Line 3, Col 1)
-```
+> `[key-duplicates]` duplication of key "replicas" in mapping (Line 3, Col 1)
 
 Remove `replicas: 2` and run the check again. You should see `No issues found.`
 
@@ -43,15 +44,15 @@ Remove `replicas: 2` and run the check again. You should see `No issues found.`
 
 | Goal | Option |
 | --- | --- |
-| Fail on lint errors in CI | `--fail-on medium` |
-| Skip security checks | `--no-security` |
-| Save a JSON report | `--format json > results.json` |
-| See all options | `--help` |
+| Fail on lint errors | `--fail-on medium` |
+| Skip Checkov | `--no-security` |
+| Print JSON | `--format json` |
+| Show all options | `--help` |
 
 <details>
-<summary>Security checks and CI</summary>
+<summary><strong>Security checks and CI</strong></summary>
 
-To scan Kubernetes manifests and other supported files with Python, install Checkov and run without `--no-security`.
+Docker includes Checkov for scanning Kubernetes manifests and other supported files. To run the same checks with Python, install the security extra.
 
 ```bash
 python -m pip install "yamlguard[security]"
@@ -65,16 +66,22 @@ Use `--format junit` or `--format sarif` for CI reports. Exit codes are `0` for 
 </details>
 
 <details>
-<summary>Docker paths and Windows setup</summary>
+<summary><strong>Docker paths and Windows setup</strong></summary>
 
 Docker mounts the current folder read-only at `/data`. Use relative paths and make sure the container’s non-root user can read the folder and files.
 
-On Windows, use Docker Desktop with Linux containers. The command above works in PowerShell. In Command Prompt, replace `${PWD}` with `%cd%`.
+On Windows, use Docker Desktop with Linux containers. Run this in PowerShell.
+
+```powershell
+docker run --rm -v "${PWD}:/data:ro" pooyanazad/yamlguard:latest vars.yml
+```
+
+In Command Prompt, replace `${PWD}` with `%cd%`.
 
 </details>
 
 <details>
-<summary>Latest release</summary>
+<summary><strong>Latest release</strong></summary>
 
 <!-- RELEASE_NOTES_START -->
 ### v3.6.0-20261217 (2026-12-17)
@@ -92,4 +99,6 @@ On Windows, use Docker Desktop with Linux containers. The command above works in
 
 </details>
 
-[Releases](https://github.com/pooyanazad/yamlguard/releases) · [Report an issue](https://github.com/pooyanazad/yamlguard/issues) · [Contributing](https://github.com/pooyanazad/yamlguard/blob/main/CONTRIBUTING.md) · [MIT license](https://github.com/pooyanazad/yamlguard/blob/main/LICENSE)
+---
+
+[Releases](https://github.com/pooyanazad/yamlguard/releases) · [Issues](https://github.com/pooyanazad/yamlguard/issues) · [Contributing](https://github.com/pooyanazad/yamlguard/blob/main/CONTRIBUTING.md) · [MIT](https://github.com/pooyanazad/yamlguard/blob/main/LICENSE)
