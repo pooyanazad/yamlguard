@@ -4,139 +4,117 @@
 [![PyPI](https://img.shields.io/pypi/v/yamlguard.svg)](https://pypi.org/project/yamlguard/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Check your YAML files before you commit or deploy them. **yamlguard** catches syntax errors and style issues, and can scan supported infrastructure files for security problems with Checkov.
+I wanted to catch YAML mistakes while I still had the file open. I built yamlguard so I could do that with one Docker command.
 
-Install the `yamlguard` CLI from PyPI, or use the Docker image `pooyanazad/yamlguard`. Both run the same validator; Docker includes Checkov.
+Say you’re about to launch a job in Ansible Tower. You meant to change `replicas` from 2 to 5 in `vars.yml`, but you left the old line in place.
 
-## Install and run
+```yaml
+---
+replicas: 2
+replicas: 5
+```
 
-Check your installed version with `yamlguard --version`. Use `yamlguard --help`
-to see which options your installed package or Docker image supports.
+PyYAML reads this as `replicas: 5`. The duplicate is easy to miss. Save the example as `vars.yml` and run this from the same folder on Linux or macOS.
 
-### Python
+```bash
+docker run --rm -v "$(pwd):/data:ro" pooyanazad/yamlguard:latest vars.yml --no-security
+```
 
-Requires Python 3.9 or newer. Create a virtual environment so the installation stays separate from your system Python.
+```text
+MEDIUM:
+  • [yamllint] [key-duplicates] duplication of key "replicas" in mapping (Line 3, Col 1)
+```
 
-**Linux / macOS:**
+yamlguard checks syntax with PyYAML, then runs yamllint. The duplicate on line 3 is a **Medium** lint error. By default, yamlguard reports it and exits with `0`. Add `--fail-on medium` (3.6.0+) to make CI fail until you remove the extra line.
+
+## Run with Docker
+
+The command above mounts the current folder read-only at `/data`. Use paths relative to that folder. The container runs as a non-root user and needs read access to your files.
+
+The image includes Checkov. Drop `--no-security` to scan supported infrastructure files such as Kubernetes manifests.
+
+```bash
+docker run --rm -v "$(pwd):/data:ro" pooyanazad/yamlguard:latest ./configs/
+```
+
+On Windows, use Docker Desktop with Linux containers.
+
+```powershell
+# PowerShell
+docker run --rm -v "${PWD}:/data:ro" pooyanazad/yamlguard:latest vars.yml --no-security
+```
+
+```bat
+REM Command Prompt
+docker run --rm -v "%cd%:/data:ro" pooyanazad/yamlguard:latest vars.yml --no-security
+```
+
+Images support `linux/amd64` and `linux/arm64`. For reproducible CI runs, replace `:latest` with the [versioned tag](#latest-release).
+
+## Run with Python
+
+Use Python 3.9 or newer. To create a virtual environment, run these commands on Linux or macOS.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+```
+
+On Windows, run `py -m venv .venv`, then `.\.venv\Scripts\Activate.ps1` in PowerShell or `.venv\Scripts\activate` in Command Prompt.
+
+Install the CLI from PyPI and try the same file.
+
+```bash
 python -m pip install yamlguard
+yamlguard vars.yml --no-security
 ```
 
-**Windows (Command Prompt):**
-
-```bat
-py -m venv .venv
-.venv\Scripts\activate
-python -m pip install yamlguard
-```
-
-In PowerShell, activate the environment with `.\.venv\Scripts\Activate.ps1` instead.
-
-Then check a file:
+You can also run `python -m yamlguard`. To add Checkov or upgrade an older installation with security checks, run the following in the same environment.
 
 ```bash
-yamlguard config.yaml
+python -m pip install --upgrade "yamlguard[security]>=3.6.0"
 ```
 
-The base installation checks syntax with PyYAML and style with yamllint. To add security scanning, install the optional extra in the same environment:
+## Check a project
 
 ```bash
-python -m pip install "yamlguard[security]"
-yamlguard deployment.yaml
+yamlguard vars.yml deployment.yaml   # Check several files
+yamlguard ./configs/                 # Find .yaml and .yml files recursively
+yamlguard "./configs/**/*.yaml"      # Let yamlguard expand the pattern
+yamlguard deployment.yaml --timeout 60
 ```
 
-Checkov scans supported infrastructure formats, such as Kubernetes manifests.
-If Checkov is missing, yamlguard warns and continues with syntax and lint checks.
-A successful Checkov run does not mean every file matched a security framework.
+Docker accepts the same arguments after the image name. The timeout applies to each validator subprocess. File discovery skips symbolic links. Missing paths produce a warning, and the command fails if no files remain.
 
-### Docker
-
-With Docker installed, open a terminal in the folder containing your YAML files and run the command for your shell. On Windows, use Docker Desktop with Linux containers.
-
-**Linux / macOS:**
+## Use in CI
 
 ```bash
-docker run --rm -v "$(pwd):/data:ro" pooyanazad/yamlguard:latest config.yaml
+yamlguard ./configs/ --fail-on medium --require-security --format junit > test-results.xml
 ```
 
-**Windows (PowerShell):**
+`--fail-on` and `--require-security` require **yamlguard 3.6.0+**. Version 3.5.2 rejects them with exit code 2. Check your version with `yamlguard --version` and available flags with `yamlguard --help`.
 
-```powershell
-docker run --rm -v "${PWD}:/data:ro" pooyanazad/yamlguard:latest config.yaml
-```
+- `--fail-on` sets the lowest severity that fails the command and counts as a JUnit failure. Choose `critical`, `high` (default), `medium`, `low` or `info`. Reported severities stay the same.
+- `--require-security` fails if Checkov is missing. By default, yamlguard warns and continues with syntax and lint checks. A file outside Checkov’s supported frameworks can still return no findings. Use `--no-security` to skip Checkov entirely. The two security flags are mutually exclusive.
 
-**Windows (Command Prompt):**
-
-```bat
-docker run --rm -v "%cd%:/data:ro" pooyanazad/yamlguard:latest config.yaml
-```
-
-These commands mount your current folder read-only at `/data`. Use paths within that folder, such as `config.yaml` or `./configs/`. Files must be readable by the container's non-root user.
-
-Images support `linux/amd64` and `linux/arm64`. The examples use `latest`, which follows new publications and scheduled rebuilds. For reproducible CI runs, replace `:latest` with the versioned tag shown under **Latest release**.
-
-## Everyday examples
-
-```bash
-yamlguard config.yaml                        # Check one file
-yamlguard config.yaml deployment.yml         # Check several files
-yamlguard ./configs/                         # Check all .yaml and .yml files recursively
-yamlguard "./configs/**/*.yaml"              # Let yamlguard expand the pattern
-yamlguard ./configs/ --no-security            # Run syntax and style checks only
-yamlguard deployment.yaml --timeout 60       # Limit each validator subprocess to 60 seconds
-```
-
-With Docker, pass these same arguments after the image name. For example, replace `config.yaml` in the Docker command with `./configs/ --no-security`.
-
-Run `yamlguard --help` for all options. You can also run the CLI as `python -m yamlguard`. Missing paths are skipped with a warning; the command fails if no files remain.
-
-### CI options (3.6.0+)
-
-Both options require yamlguard 3.6.0 or later. Version 3.5.2 rejects them
-with exit code 2. To upgrade with Checkov in your virtual environment, run
-`python -m pip install --upgrade "yamlguard[security]>=3.6.0"`.
-
-```bash
-yamlguard ./configs/ --require-security  # Fail if Checkov is unavailable
-yamlguard ./configs/ --fail-on medium    # Fail on lint errors and higher severities
-```
-
-## Reports and exit codes
-
-Text output is the default. For CI or other tools, export a report:
-
-```bash
-yamlguard ./configs/ --format json > results.json
-yamlguard ./configs/ --format junit > test-results.xml
-yamlguard ./configs/ --format sarif > results.sarif
-```
-
-JSON returns one object for one file or an array for several files. JUnit XML works with test-report viewers; SARIF 2.1.0 works with compatible code-scanning tools. Upload reports through your CI configuration.
-
-In version 3.5.0 and newer, machine-readable reports go to stdout and warnings go to stderr.
+Syntax errors are Critical. Checkov findings without a severity count as High. Lint errors are Medium and warnings are Low. Empty, comment-only and null-only files get an Info notice.
 
 | Exit code | Meaning |
 | --- | --- |
-| `0` | No findings at or above the failure threshold (default: `high`). |
-| `1` | Findings at or above the threshold, a syntax/input failure, a validator failure, no matching files, or a required dependency is missing. |
-| `2` | Invalid command-line arguments. |
+| `0` | All findings fall below the threshold, or the file is clean. |
+| `1` | A finding reached the threshold, input was invalid, no files matched, a required tool was missing or a validator failed or timed out. |
+| `2` | Invalid arguments. |
 
-**3.6.0+** uses `--fail-on critical|high|medium|low|info` (default: `high`) to choose which finding severities fail the CLI exit code and JUnit `<failure>` classification. Report severities in text, JSON, SARIF, and JUnit stay unchanged, and validator crashes or timeouts still fail regardless of `--fail-on`.
+Readable files with syntax errors still get lint feedback. Binary, non-UTF-8 and unreadable files fail validation and skip downstream checks.
 
-Syntax errors are Critical. Lint errors are Medium and warnings are Low. Both pass by default. In 3.6.0+, `--fail-on medium` fails on lint errors while allowing warnings. Checkov findings without a severity default to High.
+### Save a report
 
-- **Empty, comment-only, and explicit null documents** are syntactically valid (`syntax_valid: true` in JSON) and emit an `Info` notice without failing the command.
-- **Readable files with syntax errors** still run yamllint (and Checkov when enabled) so you retain lint feedback alongside the syntax error.
-- **Unreadable, non-UTF-8, and binary files** are `Critical` validation failures (`syntax_valid: false`, exit `1`) and skip downstream yamllint and Checkov scans. *(Behavior change: earlier versions reported binary files as a non-failing `Medium` warning.)*
+```bash
+yamlguard ./configs/ --format json > results.json
+yamlguard ./configs/ --format sarif > results.sarif
+```
 
-### Security scanning modes
-
-- **Default (optional local scanning):** runs Checkov when installed; if Checkov is missing, warns and marks Checkov `skipped` while continuing syntax and lint checks.
-- **`--no-security`:** skips Checkov and its import probe completely (fast syntax and style checks).
-- **`--require-security` (3.6.0+):** exits `1` before scanning when Checkov is unavailable; cannot be combined with `--no-security` (exits `2`). Availability confirms Checkov can run, not that every input file matches a Checkov security framework.
+JSON returns one object for a single file and an array for multiple files. Use JUnit XML for test results or SARIF 2.1.0 for code scanning. Reports go to stdout and warnings go to stderr.
 
 ## Project links
 
