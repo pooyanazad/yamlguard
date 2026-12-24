@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 import yaml
+from yaml.constructor import ConstructorError
 from yaml.reader import ReaderError
 
 from yamlguard.models import (
@@ -165,11 +166,24 @@ def _yaml_error_issue(file_path: str, err: yaml.YAMLError) -> ValidationIssue:
     )
 
 
+class _ValidationLoader(yaml.SafeLoader):
+    """Keep the source location when a scalar conversion raises a Python error."""
+
+    def construct_object(self, node, deep=False):
+        try:
+            return super().construct_object(node, deep=deep)
+        except (ValueError, KeyError, IndexError, AttributeError) as err:
+            if not isinstance(node, yaml.ScalarNode):
+                raise
+            kind = node.tag.rsplit(":", 1)[-1]
+            raise ConstructorError(None, None, f"Invalid {kind} value", node.start_mark) from err
+
+
 def _load_yaml_documents(file_path: str) -> tuple[list[object], ValidationIssue | None]:
     """Decode ``file_path`` as UTF-8 and load all YAML documents."""
     try:
         with open(file_path, "r", encoding="utf-8") as file:
-            return list(yaml.safe_load_all(file)), None
+            return list(yaml.load_all(file, Loader=_ValidationLoader)), None
     except yaml.YAMLError as e:
         return [], _yaml_error_issue(file_path, e)
     except FileNotFoundError:

@@ -376,6 +376,26 @@ class TestCliSyntaxAndUnvalidatedStatus:
         finally:
             locked.chmod(0o644)
 
+    @pytest.mark.parametrize(
+        "value", ["2026-02-29", "!!timestamp later", "!!bool maybe", '!!int ""']
+    )
+    def test_invalid_scalar_keeps_the_rest_of_the_report(self, tmp_path, value):
+        bad = tmp_path / "bad.yaml"
+        good = tmp_path / "good.yaml"
+        bad.write_text(f"---\nexpires: {value}\n")
+        good.write_text("---\nexpires: 2028-02-29\n")
+
+        proc = _run_cli("--no-security", "-f", "json", str(bad), str(good))
+
+        assert proc.returncode == 1
+        first, second = json.loads(proc.stdout)
+        assert not first["syntax_valid"]
+        issue = first["issues"][0]
+        assert issue["rule"] == "syntax"
+        assert issue["severity"] == "CRITICAL"
+        assert (issue["line"], issue["column"]) == (2, 10)
+        assert second["syntax_valid"]
+
     def test_malformed_yaml_exits_one_and_retains_lint_feedback(self, tmp_path):
         broken = tmp_path / "broken.yaml"
         broken.write_text("key: value   \nbad: [unclosed\n", encoding="utf-8")
