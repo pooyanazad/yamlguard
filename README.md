@@ -4,6 +4,8 @@
 
 A duplicate key can silently undo your edit. yamlguard shows you the exact line, collects findings in one report and lets you choose which ones fail CI.
 
+![yamlguard checks vars.yml. Syntax passes, but yamllint finds a duplicate replicas key at line 3, column 1.](docs/assets/yamlguard.png)
+
 ## Quick start
 
 Pick one method and replace `vars.yml` with your filename.
@@ -35,8 +37,6 @@ replicas: 2
 ```
 
 PyYAML keeps the last value, `2`. yamlguard flags the duplicate on line 3.
-
-> `[key-duplicates]` duplication of key "replicas" in mapping (Line 3, Col 1)
 
 Remove `replicas: 2` and run the check again. You should see `No issues found.`
 
