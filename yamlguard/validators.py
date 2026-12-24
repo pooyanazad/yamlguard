@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 import yaml
+from yaml.constructor import ConstructorError
 from yaml.reader import ReaderError
 
 from yamlguard.models import (
@@ -78,7 +79,10 @@ def _bounded_diagnostic(text: str, limit: int = _MAX_DIAGNOSTIC_CHARS) -> str:
 
 def _diagnostic_suffix(result: subprocess.CompletedProcess) -> str:
     """Build a ``": <excerpt>"`` suffix from a finished subprocess, or ``""``."""
-    excerpt = _bounded_diagnostic(result.stderr) or _bounded_diagnostic(result.stdout)
+    stderr = result.stderr or ""
+    if stderr.startswith("Traceback (most recent call last):"):
+        stderr = stderr.rstrip().rsplit("\n", 1)[-1]
+    excerpt = _bounded_diagnostic(stderr) or _bounded_diagnostic(result.stdout)
     return f": {excerpt}" if excerpt else ""
 
 
@@ -165,11 +169,24 @@ def _yaml_error_issue(file_path: str, err: yaml.YAMLError) -> ValidationIssue:
     )
 
 
+class _ValidationLoader(yaml.SafeLoader):
+    """Keep the source location when a scalar conversion raises a Python error."""
+
+    def construct_object(self, node, deep=False):
+        try:
+            return super().construct_object(node, deep=deep)
+        except (ValueError, KeyError, IndexError, AttributeError) as err:
+            if not isinstance(node, yaml.ScalarNode):
+                raise
+            kind = node.tag.rsplit(":", 1)[-1]
+            raise ConstructorError(None, None, f"Invalid {kind} value", node.start_mark) from err
+
+
 def _load_yaml_documents(file_path: str) -> tuple[list[object], ValidationIssue | None]:
     """Decode ``file_path`` as UTF-8 and load all YAML documents."""
     try:
         with open(file_path, "r", encoding="utf-8") as file:
-            return list(yaml.safe_load_all(file)), None
+            return list(yaml.load_all(file, Loader=_ValidationLoader)), None
     except yaml.YAMLError as e:
         return [], _yaml_error_issue(file_path, e)
     except FileNotFoundError:
@@ -236,13 +253,10 @@ def run_yamllint(file_path: str, timeout: int = 300) -> list[ValidationIssue]:
 
     Return codes from yamllint:
       0 — no problems found
-      1 — one or more lint issues found (normal operation)
+      1 — lint findings on stdout, or a crash if stdout is empty
       anything else — configuration error or crash
 
-    Only 0 and 1 are normal lint-result exits, so only those are parsed for
-    findings. Any other exit is an operational error: it is reported with HIGH
-    severity and its stdout is never interpreted as lint output, so a crash
-    that happens to print something cannot masquerade as a clean scan.
+    Operational errors always fail validation, regardless of the severity threshold.
     """
     issues: list[ValidationIssue] = []
     pattern = re.compile(r"^(.+?):(\d+):(\d+): \[([^\]]+)\] (.+?)(?: \(([^)]+)\))?$")
@@ -268,8 +282,9 @@ def run_yamllint(file_path: str, timeout: int = 300) -> list[ValidationIssue]:
             )
             return issues
 
-        # Only 0 (clean) and 1 (findings) are normal lint-result exits.
-        if result.returncode not in (0, 1):
+        if result.returncode not in (0, 1) or (
+            result.returncode == 1 and not result.stdout.strip()
+        ):
             issues.append(
                 ValidationIssue(
                     tool="yamllint",
