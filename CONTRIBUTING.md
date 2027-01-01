@@ -24,6 +24,15 @@ To test real security scans locally, use the Docker image, which includes Checko
 
 Run the CLI from your checkout with `python -m yamlguard`. The `yaml_validator` package and `app.py` are compatibility wrappers for existing integrations; put new implementation changes in `yamlguard/`.
 
+## Use of AI
+
+AI-assisted coding is welcome. If you use an AI assistant to write code, include
+`assisted by LLM` in the commit message. Review and test the code yourself before
+submitting it.
+
+Write commit messages and pull request titles and descriptions in your own words,
+without using AI to generate them.
+
 ## Pull Request Guidelines
 
 * **Tests:** Ensure that your changes pass all local unit tests (`pytest tests/`) and that you have added tests for any new functionality.
